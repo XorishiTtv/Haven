@@ -879,6 +879,14 @@ _listenPresenceAndVoice() {
     setTimeout(() => this._joinVoice(), 500);
   });
 
+  this.socket.on('xle-notes-preview',data=>this._showXleChannelNotes?.(data));
+
+  this.socket.on('xle-command-status', (data) => {
+    this._updateXleRequestControl?.(data);
+    if (!['working', 'posted'].includes(data?.state)) return;
+    this._showToast(t(data.state === 'working' ? 'xle_chat.command_working' : 'xle_chat.command_posted',
+      { id: data.character_id }), 'info');
+  });
   this.socket.on('error-msg', (msg) => {
     // A refused channel-functions toggle arrives here and nowhere else, so
     // this is the only chance to put the row back where it was.

@@ -45,6 +45,12 @@ _showUserContextMenu(e, targetUserId, targetNameOverride) {
     this.socket.emit('get-user-profile', { userId: targetUserId });
   });
 
+  if (targetUserId < 0) {
+    if(targetUser?.isXleBot) addBtn(t('xle_profiles.mention'), () => { this._hideUserContextMenu(); this._insertXleMention(targetUser.loginName); });
+    menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px';
+    document.body.appendChild(menu); return;
+  }
+
   // Only the admin can open this menu on themselves, and all it offers them
   // besides their profile is their own roles. The rest targets other people.
   if (targetUserId === this.user?.id) {

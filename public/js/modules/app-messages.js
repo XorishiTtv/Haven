@@ -1212,7 +1212,7 @@ _createMessageEl(msg, prevMsg) {
   const color = this._getUserColor(msg.username);
   const initial = this._escapeHtml(msg.username.charAt(0).toUpperCase());
   // Look up user's role from online users list (falls back to channelMembers for offline users)
-  const onlineUser = this._memberById(msg.user_id);
+  const onlineUser = this._memberById(msg.user_id) || msg.xleProfile;
   // Use the message sender's avatar_shape (from server), not the local user's preference
   const msgShape = msg.avatar_shape || (onlineUser && onlineUser.avatarShape) || 'circle';
   const shapeClass = 'avatar-' + msgShape;
@@ -1265,7 +1265,7 @@ _createMessageEl(msg, prevMsg) {
 
   const botBadge = msg.imported_from === 'discord'
     ? '<span class="discord-badge">DISCORD</span>'
-    : msg.is_webhook ? '<span class="bot-badge">BOT</span>' : '';
+    : msg.is_webhook && !msg.isXleBot ? '<span class="bot-badge">BOT</span>' : '';
 
   // Persona badge (#86, #5349), shown when message was sent via a user persona
   const personaBadge = msg.persona_id

@@ -1,3 +1,9 @@
+import XleCompanionMethods from './modules/app-xle-companions.js?v=22';
+import XleRequestControlMethods from './modules/app-xle-request-controls.js?v=1';
+import XleChannelNoteMethods from './modules/app-xle-channel-notes.js?v=2';
+import XleCategoryMethods from './modules/app-xle-categories.js?v=1';
+import XleAccessMethods from './modules/app-xle-access.js?v=2';
+import XleMemberMemoryMethods from './modules/app-xle-member-memory.js?v=3';
 // ═══════════════════════════════════════════════════════════
 // Haven: Main Client Application
 // Features: chat, voice, themes, images, multi-server,
@@ -5,8 +11,8 @@
 // ═══════════════════════════════════════════════════════════
 
 import SocketMethods   from './modules/app-socket.js?v=4.27.25';
-import SocketChannelMethods from './modules/app-socket-channels.js?v=4.27.26';
-import SocketEventMethods from './modules/app-socket-events.js?v=4.26.14';
+import SocketChannelMethods from './modules/app-socket-channels.js?v=4.27.27.1.1';
+import SocketEventMethods from './modules/app-socket-events.js?v=4.26.14.1';
 import UIBindMethods   from './modules/app-ui.js?v=4.27.37';
 import ComposerMethods from './modules/app-composer.js?v=4.27.28';
 import ScheduleFileMethods from './modules/app-schedule-files.js?v=4.27.24';
@@ -18,8 +24,16 @@ import VoiceControlMethods from './modules/app-voice-controls.js?v=4.27.22';
 import MediaGalleryMethods from './modules/app-media-gallery.js?v=4.26.8';
 import MessageActionMethods from './modules/app-message-actions.js?v=4.27.48';
 import PipPanelMethods from './modules/app-pip-panels.js?v=4.27.45';
-import PeopleMethods from './modules/app-people.js?v=4.25.28';
-import SettingsMethods from './modules/app-settings.js?v=4.23.9';
+import PeopleMethods from './modules/app-people.js?v=4.25.28.1';
+import SettingsMethods from './modules/app-settings.js?v=4.23.11.1';
+import XleMethods from './modules/app-xle.js?v=14';
+import XleExchangeMethods from './modules/app-xle-exchange.js?v=2';
+import XleMemoryMethods from './modules/app-xle-memory.js?v=16';
+import XleProfileMethods from './modules/app-xle-profiles.js?v=5';
+import XleChatMethods from './modules/app-xle-chat.js?v=7';
+import XleProviderMethods from './modules/app-xle-providers.js?v=2.1';
+import XleVoiceMethods from './modules/app-xle-voice.js?v=2.1';
+import XleChannelVoiceMethods from './modules/app-xle-channel-voice.js?v=1';
 import AdminControlMethods from './modules/app-admin-controls.js?v=4.27.32';
 import AdminReauthMethods from './modules/app-admin-reauth.js?v=4.23.8';
 import ExtensionUpdateMethods from './modules/app-extension-updates.js?v=4.17.18';
@@ -36,17 +50,17 @@ import AccessibilityMethods from './modules/app-accessibility.js?v=4.27.19';
 import SoundMethods from './modules/app-sounds.js?v=4.25.21';
 import EmojiStickerMethods from './modules/app-emoji-stickers.js?v=4.21.0';
 import BotMethods from './modules/app-bots.js?v=4.23.9';
-import ContextMethods  from './modules/app-context.js?v=4.27.10';
+import ContextMethods  from './modules/app-context.js?v=4.27.10.1';
 import ChannelMethods  from './modules/app-channels.js?v=4.27.46';
 import ChannelContextMethods from './modules/app-channel-context.js?v=4.27.41';
 import ChannelTypeMethods from './modules/app-channel-types.js?v=4.27.42';
 import ChannelOrganizeMethods from './modules/app-channel-organize.js?v=4.25.11';
 import ChannelUnreadMethods from './modules/app-channel-unread.js?v=4.27.45';
-import MessageMethods  from './modules/app-messages.js?v=4.27.7';
+import MessageMethods  from './modules/app-messages.js?v=4.27.8';
 import LinkPreviewMethods from './modules/app-link-previews.js?v=4.26.9';
 import MessageToolMethods from './modules/app-message-tools.js?v=4.26.14';
 import MoveToThreadMethods from './modules/app-move-to-thread.js?v=4.24.29';
-import UserMethods     from './modules/app-users.js?v=4.27.14';
+import UserMethods     from './modules/app-users.js?v=4.27.16.1.2';
 import BirthdayMethods from './modules/app-birthdays.js?v=4.23.11';
 import VoiceMethods    from './modules/app-voice.js?v=4.26.11';
 import ThemePickerMethods from './modules/app-theme-picker.js?v=4.25.30';
@@ -57,14 +71,14 @@ import MusicMethods from './modules/app-music.js?v=4.27.17';
 import MusicFileMethods from './modules/app-music-file.js?v=4.27.34';
 import MusicKeyMethods from './modules/app-music-keys.js?v=4.24.19';
 import UtilityMethods  from './modules/app-utilities.js?v=4.27.14';
-import MessageContentMethods from './modules/app-message-content.js?v=4.27.47';
+import MessageContentMethods from './modules/app-message-content.js?v=4.27.47.1';
 import EmojiPickerMethods from './modules/app-emoji-picker.js?v=4.25.2';
 import GifPickerMethods from './modules/app-gif-picker.js?v=4.25.6';
 import ThreadMethods from './modules/app-threads.js?v=4.27.20';
-import AdminMethods    from './modules/app-admin.js?v=4.27.41';
+import AdminMethods    from './modules/app-admin.js?v=4.27.43';
 import BrandingMethods from './modules/app-branding.js?v=4.21.0';
 import MembersAdminMethods from './modules/app-members-admin.js?v=4.27.3';
-import AutocompleteMethods from './modules/app-autocomplete.js?v=4.26.12';
+import AutocompleteMethods from './modules/app-autocomplete.js?v=4.26.14';
 import StatusMethods from './modules/app-status.js?v=4.21.0';
 import DiscordImportMethods from './modules/app-discord-import.js?v=4.26.15';
 import RoleMethods from './modules/app-roles.js?v=4.27.14';
@@ -93,7 +107,7 @@ import ServerMuteMethods from './modules/app-server-mute.js?v=4.24.24';
 import ForumUnreadMethods from './modules/app-forum-unread.js?v=4.21.2';
 import ThreadUnreadMethods from './modules/app-thread-unread.js?v=4.27.20';
 import ThreadDockMethods from './modules/app-thread-dock.js?v=4.25.7';
-import TypingMethods from './modules/app-typing.js?v=4.25.8';
+import TypingMethods from './modules/app-typing.js?v=4.25.8.1';
 import MessageNsfwMethods from './modules/app-message-nsfw.js?v=4.25.10';
 import MediaPlaybackMethods from './modules/app-media-playback.js?v=4.27.6';
 import PermDraftMethods from './modules/app-perm-draft.js?v=4.26.1';
@@ -102,7 +116,7 @@ import ChannelCategoryMethods from './modules/app-channel-categories.js?v=4.22.2
 import ChannelPersonalOrderMethods from './modules/app-channel-personal-order.js?v=4.22.23';
 import BadgeMethods from './modules/app-badges.js?v=4.24.15';
 import SilentMethods from './modules/app-silent.js?v=4.24.32';
-import SettingsPageMethods from './modules/app-settings-pages.js?v=4.27.41';
+import SettingsPageMethods from './modules/app-settings-pages.js?v=4.27.44.1';
 import { startGlyphIcons } from './modules/glyph-icons.js?v=4.27.36';
 
 class HavenApp {
@@ -158,6 +172,7 @@ class HavenApp {
 
     // Slash command definitions for autocomplete
     this.slashCommands = [
+      ...(this.user && !this.user.isGuest ? [{ cmd: 'xle', args: t('xle_chat.command_args'), desc: t('xle_chat.command_desc') }] : []),
       { cmd: 'shrug',      args: t('commands.args.optional_text'),   desc: t('commands.description.shrug') },
       { cmd: 'tableflip',  args: t('commands.args.optional_text'),   desc: t('commands.description.tableflip') },
       { cmd: 'unflip',     args: t('commands.args.optional_text'),   desc: t('commands.description.unflip') },
@@ -574,6 +589,20 @@ Object.assign(HavenApp.prototype,
   PipPanelMethods,
   PeopleMethods,
   SettingsMethods,
+  XleMethods,
+  XleCompanionMethods,
+  XleRequestControlMethods,
+  XleChannelNoteMethods,
+  XleCategoryMethods,
+  XleAccessMethods,
+  XleMemberMemoryMethods,
+  XleExchangeMethods,
+  XleMemoryMethods,
+  XleProfileMethods,
+  XleChatMethods,
+  XleProviderMethods,
+  XleVoiceMethods,
+  XleChannelVoiceMethods,
   AdminControlMethods,
   ExtensionUpdateMethods,
   ServerBarMethods,

@@ -983,6 +983,7 @@ _setReply(msgEl, msgId) {
   const preview = content.length > 60 ? content.substring(0, 60) + '…' : content;
 
   this.replyingTo = { id: msgId, username: author, content };
+  const xleHint=document.getElementById('xle-followup-hint');if(xleHint)xleHint.hidden=!this._memberById?.(msgEl.dataset.userId)?.isXleBot;
 
   const bar = document.getElementById('reply-bar');
   bar.style.display = 'flex';

@@ -1,5 +1,12 @@
 export default {
 
+_insertXleMention(name) {
+  const input=document.getElementById('message-input');
+  if(!input || input.disabled) return;
+  input.setRangeText('@'+name+' ',input.selectionStart,input.selectionEnd,'end');
+  input.focus(); input.dispatchEvent(new Event('input',{bubbles:true}));
+},
+
 // ── Users ─────────────────────────────────────────────
 
 _renderOnlineUsers(users) {
@@ -75,7 +82,6 @@ _renderOnlineUsers(users) {
   }
 
   el.innerHTML = html;
-
   // Re-point the hover card at the rebuilt row. This list is redrawn on every
   // presence update (someone talking in voice triggers one every few seconds)
   // and the card's safety net reads a detached trigger as "pointer left", so
@@ -193,7 +199,7 @@ _renderUserItem(u, scoreLookup) {
   const tooltipOnline = u.online === false ? `<div class="tooltip-status">${t('app.profile.offline')}</div>` : '';
   // Tooltip removed: the full profile popup (hover/click) provides this info.
 
-  const dmBtn = u.id === this.user.id
+  const dmBtn = u.isXleBot ? '' : u.id === this.user.id
     ? `<button class="user-action-btn user-dm-btn" data-dm-uid="${u.id}" title="${t('users.notes_to_self_hint')}">📝</button>`
     : `<button class="user-action-btn user-dm-btn" data-dm-uid="${u.id}" title="${t('users.direct_message')}">💬</button>`;
 
@@ -205,7 +211,7 @@ _renderUserItem(u, scoreLookup) {
   // A moderator whose role grants ban_user but who sits below the level-25
   // _canModerate() threshold still needs the gear to appear. (v3.43.0)
   const canBanThis = this._hasPerm('ban_user') && u.id !== this.user.id;
-  const hasGear = canModThis || canPromote || canBanThis;
+  const hasGear = !u.isXleBot && (canModThis || canPromote || canBanThis);
   const gearBtn = hasGear
     ? `<button class="user-action-btn user-gear-btn" data-uid="${u.id}" data-uname="${this._escapeHtml(u.username)}" title="${t('users.more_actions')}">⚙️</button>`
     : '';
@@ -845,16 +851,24 @@ _showProfilePopup(profile) {
   const canMod = this.user.isAdmin || this._canModerate();
   const canPromote = this._hasPerm('promote_user');
   const canBan = this.user.isAdmin || this._hasPerm('ban_user');
-  const gearVisible = !isSelf && (canMod || canPromote || canBan || this._canManageBadges());
+  const gearVisible = !profile.isXleBot && !isSelf && (canMod || canPromote || canBan || this._canManageBadges());
   const gearBtnHtml = gearVisible
     ? `<button class="profile-popup-action-btn profile-gear-btn" title="${this._escapeHtml(t('users.more_actions'))}">⚙️ ${t('users.more_actions')}</button>`
     : '';
-  const actionsHtml = isSelf
+  const actionsHtml = profile.isXleBot
+    ? `<button class="profile-popup-action-btn xle-profile-mention">${this._escapeHtml(t('xle_profiles.mention'))}</button><button class="profile-popup-action-btn xle-profile-availability">${this._escapeHtml(t('xle_availability.check'))}</button>${this.user.isAdmin || (profile.memberChatEnabled && (!profile.ownerRequired || profile.companionOwner===this.user.id)) ? `<button class="profile-popup-action-btn xle-profile-notes-review">${this._escapeHtml(t('xle_chat.channel_notes_review'))}</button><button class="profile-popup-action-btn xle-profile-notes-ask">${this._escapeHtml(t('xle_chat.channel_notes_ask'))}</button>` : ''}`
+    : isSelf
     ? `<button class="profile-popup-action-btn profile-edit-btn" id="profile-popup-edit-btn">✏️ ${t('users.edit_profile')}</button><button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}" title="${t('users.notes_to_self')}">📝 ${t('users.notes_to_self')}</button>`
     : `<button class="profile-popup-action-btn profile-dm-btn" data-dm-uid="${profile.id}">💬 ${t('users.message_btn')}</button>${gearBtnHtml}`;
 
   const popup = document.createElement('div');
   popup.id = 'profile-popup';
+  popup.addEventListener('click', e => { if(e.target.closest('.xle-profile-mention')) { this._insertXleMention(profile.loginName || profile.username); this._closeProfilePopup(); } });
+  popup.addEventListener('click',e=>{
+    if(e.target.closest('.xle-profile-availability')){this._checkXleReplyAvailability(profile.characterId || profile.loginName);this._closeProfilePopup();}
+    if(e.target.closest('.xle-profile-notes-review')){this._reviewXleChannelNotes(profile.characterId || profile.loginName);this._closeProfilePopup();}
+    if(e.target.closest('.xle-profile-notes-ask')){this._prepareXleNotesRequest(profile.characterId || profile.loginName);this._closeProfilePopup();}
+  });
   popup.className = 'profile-popup';
   popup.innerHTML = `
     <div class="profile-popup-banner" style="background:linear-gradient(135deg, ${color}44, ${color}22)">
@@ -1185,7 +1199,8 @@ _renderVoiceUsers(users, channelCode) {
     // badge to the right edge, so the badge stays put when the mute icon comes
     // and goes and is not a moving target for someone on push to talk (#5636).
     const statusIconsHtml = `<span class="voice-status-icons">${statusIcons.join('')}</span>`;
-    const botBadge = u.isBot ? '<span class="bot-badge">BOT</span>' : '';
+    const isCharacter = (this._lastOnlineUsers || []).some(member => member.isXleBot && member.id === u.id);
+    const botBadge = u.isBot && !isCharacter ? '<span class="bot-badge">BOT</span>' : '';
     return `
       <div class="user-item voice-user-item${talking ? ' talking' : ''}" data-user-id="${u.id}" data-is-bot="${u.isBot ? 'true' : 'false'}"${dotColor ? ` style="--voice-dot-color:${dotColor}"` : ''}>
         <span class="user-dot voice"${dotStyle}></span>
@@ -1212,7 +1227,7 @@ _renderVoiceUsers(users, channelCode) {
   // Bind voice user names/items to open profile popup (same as sidebar)
   el.querySelectorAll('.voice-user-item').forEach(item => {
     const nameEl = item.querySelector('.user-item-name');
-    if (nameEl && item.dataset.isBot !== 'true') {
+    if (nameEl && (item.dataset.isBot !== 'true' || (this._lastOnlineUsers || []).some(member => member.isXleBot && member.id === Number(item.dataset.userId)))) {
       nameEl.style.cursor = 'pointer';
       nameEl.addEventListener('click', (e) => {
         e.stopPropagation();

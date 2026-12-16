@@ -4,6 +4,7 @@ const SETTINGS_PAGES = {
     ['chat', '💬', 'settings.pages.chat', 'Chat & media', ['section-chat-behavior', 'section-image-display', 'section-embed-size', 'section-soundboard-mode']],
     ['alerts', '🔔', 'settings.pages.alerts', 'Notifications', ['section-sounds', 'section-push', 'section-whats-new']],
     ['profile', '🎮', 'settings.pages.profile', 'Profile & activity', ['section-activity', 'section-score-badges']],
+    ['character-memories', '✦', 'xle_member_memory.title', 'Character memories', ['section-character-memories']],
     ['security', '🔒', 'settings.pages.security', 'Account & security', ['section-password', 'section-e2e-passphrase', 'section-2fa', 'section-recovery', 'section-sessions', 'section-delete-account']],
     ['language', '🗣️', 'settings.pages.language', 'Language', ['section-language']],
     ['access', '♿', 'settings.pages.access', 'Accessibility', ['section-zoom']],
@@ -15,6 +16,7 @@ const SETTINGS_PAGES = {
     ['safety', '🛡️', 'settings.pages.safety', 'Safety', ['section-moderation', 'section-automod', 'section-security', 'section-modmode', 'section-audit-log']],
     ['content', '😎', 'settings.pages.content', 'Content', ['section-emojis', 'section-stickers', 'section-sounds-admin', 'section-tags-admin', 'section-uploads', 'section-cleanup']],
     ['network', '📡', 'settings.pages.network', 'Network & scale', ['section-connectivity', 'section-large-server', 'section-tunnel']],
+    ['xle', '📖', 'xle.nav', 'XLE', ['section-xle']],
     ['tools', '🤖', 'settings.pages.tools', 'Bots & data', ['section-bots', 'section-ferry', 'section-import', 'section-backup', 'section-template']]
   ]
 };
@@ -96,6 +98,10 @@ _showSettingsPage(side, id, skip) {
   const page = usable.find(p => p[0] === (id || this._spPage[side])) || usable[0];
   if (!page) return;
   this._spPage[side] = page[0];
+  if (side === 'admin') {
+    const bar = document.querySelector('.admin-save-bar');
+    if (bar) bar.style.display = page[0] !== 'xle' && document.querySelector('.settings-tab-admin')?.classList.contains('active') ? '' : 'none';
+  }
   s.list.querySelectorAll('.sp-cat').forEach(c => { const on = c.dataset.sp === page[0]; c.classList.toggle('active', on); c.setAttribute('aria-current', on ? 'page' : 'false'); c.style.display = usable.some(p => p[0] === c.dataset.sp) ? '' : 'none'; on && s.list.scrollWidth > s.list.clientWidth && c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   s.body.querySelectorAll(s.sel).forEach(sec => sec.id !== 'admin-mod-panel' && sec.classList.toggle('sp-off', !page[4].includes(sec.id)));
   this._spBusy = true;

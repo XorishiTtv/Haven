@@ -356,6 +356,8 @@ _listenMessageChanges() {
   this._hoverFadeTimeout = null;
   this._hoverTarget = null;
 
+  this.socket.on('xle-profile-updated', data => this._applyXleProfileUpdate?.(data));
+
   this.socket.on('user-profile', (profile) => {
     this._showProfilePopup(profile);
   });

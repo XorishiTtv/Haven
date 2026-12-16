@@ -11,6 +11,7 @@
   <title>Haven</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cG9seWdvbiBwb2ludHM9IjUwLDMgOTMsMjggOTMsNzIgNTAsOTcgNyw3MiA3LDI4IiBmaWxsPSJub25lIiBzdHJva2U9IiM2YjRmZGIiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjx0ZXh0IHg9IjUwIiB5PSI2MyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9IkFyaWFsLEhlbHZldGljYSxzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iYm9sZCIgZm9udC1zaXplPSIzOCIgZmlsbD0iIzZiNGZkYiIgb3BhY2l0eT0iMC45NSI+SDwvdGV4dD48L3N2Zz4=">
   <link rel="stylesheet" href="/css/style.css?v=4.27.47">
+  <link rel="stylesheet" href="/css/style-xle.css?v=12">
   <script src="/js/theme-compat.js?v=4.24.18"></script>
   <script src="/js/theme-init.js?v=4.27.19"></script>
 </head>
@@ -575,6 +576,7 @@
           <div class="typing-indicator" id="typing-indicator"></div>
           <div id="reply-bar" class="reply-bar" style="display:none">
             <span class="reply-bar-text" id="reply-preview-text"></span>
+            <span id="xle-followup-hint" hidden data-i18n="xle_chat.followup_hint">Replying to this character requests a paid AI reply using only the selected character message as context. Access and request limits apply.</span>
             <button class="reply-bar-close" id="reply-close-btn" data-i18n-title="header.cancel_reply" title="Cancel reply">&times;</button>
           </div>
           <div id="image-queue-bar" class="image-queue-bar" style="display:none"></div>
@@ -693,6 +695,10 @@
                 <button type="button" class="gif-tab" data-format-tab="commands" data-i18n="format_picker.tab_commands">Commands</button>
               </div>
               <div class="format-picker-list" id="format-picker-list"></div>
+            </div>
+            <div id="xle-request-bar" hidden role="status">
+              <span id="xle-request-text"></span>
+              <button type="button" class="btn-sm" id="xle-request-stop" data-i18n="xle_chat.stop_reply">Stop my reply</button>
             </div>
             <div id="voice-record-bar" class="voice-record-bar" style="display:none">
               <span class="voice-rec-dot" aria-hidden="true"></span>
@@ -1552,6 +1558,7 @@
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_privacy_presence">Privacy &amp; Presence</div>
           <div class="settings-nav-item" data-target="section-activity">🎮 <span data-i18n="settings.nav.activity">Activity</span></div>
+          <div class="settings-nav-item" data-target="section-character-memories">✦ <span data-i18n="xle_member_memory.title">Character memories</span></div>
           <div class="settings-nav-item" data-target="section-score-badges">🚢 <span data-i18n="settings.nav.score_badges">Score Badges</span></div>
 
           <div class="settings-nav-group-label" data-i18n="settings.nav.group_account_security">Account &amp; Security</div>
@@ -1600,6 +1607,7 @@
 
           <div class="settings-nav-group-label settings-nav-admin" style="display:none" data-i18n="settings.nav.group_integrations">Integrations</div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-bots" style="display:none">🤖 <span data-i18n="settings.nav.bots">Bots</span></div>
+          <div class="settings-nav-item settings-nav-admin" data-target="section-xle" style="display:none">📖 <span data-i18n="xle.nav">XLE</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-ferry" style="display:none">🛶 <span data-i18n="settings.nav.ferry">Ferry</span></div>
           <div class="settings-nav-item settings-nav-admin" data-target="section-import" style="display:none">📦 <span data-i18n="settings.nav.import">Import</span></div>
 
@@ -2393,6 +2401,38 @@
       </div>
 
       <!-- Password Change Section -->
+      <div class="settings-section" id="section-character-memories">
+        <h4 data-i18n="xle_member_memory.title">Character memories</h4>
+        <p class="settings-hint" data-i18n="xle_member_memory.hint">Review, explicitly save, or delete character memories about your own account. Automatic collection is off. Reviewing and saving records make no AI requests.</p>
+        <fieldset>
+          <legend data-i18n="xle_member_memory.permission_title">Memory permission and retention</legend>
+          <p class="settings-hint" data-i18n="xle_member_memory.permission_hint">Off by default. Allowing storage only gives permission for new member memories; it does not turn on automatic chat collection. Turning it off blocks new storage and recall, while existing records remain available for review and deletion.</p>
+          <button type="button" class="btn-sm" id="xle-member-memory-policy-load" data-i18n="xle_member_memory.policy_load">Load my memory preferences</button>
+          <label><input type="checkbox" id="xle-member-memory-allowed" disabled> <span data-i18n="xle_member_memory.allowed">Allow new member-memory storage</span></label>
+          <label for="xle-member-memory-retention" data-i18n="xle_member_memory.retention">Keep new memories for</label>
+          <select id="xle-member-memory-retention" disabled><option value="7" data-i18n="xle_member_memory.days_7">7 days</option><option value="30" selected data-i18n="xle_member_memory.days_30">30 days</option><option value="90" data-i18n="xle_member_memory.days_90">90 days</option></select>
+          <p class="settings-hint" data-i18n="xle_member_memory.retention_hint">The period applies to newly stored records. Older records keep their existing expiry date, if any. Expired new records are excluded from recall and removed at startup or during hourly cleanup.</p>
+          <button type="button" class="btn-sm" id="xle-member-memory-policy-save" disabled data-i18n="xle_member_memory.policy_save">Save my memory preferences</button>
+          <p id="xle-member-memory-policy-message" role="status" aria-live="polite"></p>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="xle_member_memory.note_title">Save a note for a character</legend>
+          <p class="settings-hint" data-i18n="xle_member_memory.note_hint">Write a note about your own account for one available character. Saving requires memory permission and uses your retention period. Notes are stored for review. Saving alone does not send them to an AI provider or collect chat.</p>
+          <button type="button" class="btn-sm" id="xle-member-memory-note-load" data-i18n="xle_member_memory.note_load">Load available characters</button>
+          <label for="xle-member-memory-note-character" data-i18n="xle_member_memory.character">Character</label>
+          <select id="xle-member-memory-note-character" disabled></select>
+          <label for="xle-member-memory-note-text" data-i18n="xle_member_memory.note_text">Your note (up to 2000 characters)</label>
+          <textarea id="xle-member-memory-note-text" maxlength="2000" rows="3"></textarea>
+          <button type="button" class="btn-sm" id="xle-member-memory-note-save" disabled data-i18n="xle_member_memory.note_save">Save my note</button>
+          <p id="xle-member-memory-note-message" role="status" aria-live="polite"></p>
+        </fieldset>
+        <label for="xle-member-memory-character" data-i18n="xle_member_memory.character">Character</label>
+        <select id="xle-member-memory-character"><option value="" data-i18n="xle_member_memory.all">All characters</option></select>
+        <button type="button" class="btn-sm" id="xle-member-memory-load" data-i18n="xle_member_memory.load">Load my memories</button>
+        <p id="xle-member-memory-message" role="status" aria-live="polite"></p>
+        <div id="xle-member-memory-results"></div>
+        <button type="button" class="btn-sm" id="xle-member-memory-older" hidden data-i18n="xle_member_memory.older">Older memories</button>
+      </div>
       <div class="settings-section" id="section-password">
         <h5 class="settings-section-title">🔒 <span data-i18n="settings.password_section.title">Password</span></h5>
         <div class="password-change-form">
@@ -3772,6 +3812,211 @@
           <div id="webhooks-list" style="margin-top:8px;">
             <p class="muted-text" data-i18n="settings.admin.no_bots">No bots configured</p>
           </div>
+        </div>
+
+        <!-- XLE status: administrator-only, read-only -->
+        <div class="admin-settings" id="section-xle" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="xle-heading">
+            <h5 class="settings-section-subtitle">📖 <span data-i18n="xle.title">Xorishi Lore Engine (XLE)</span></h5>
+            <button type="button" class="btn-sm" id="xle-refresh" data-i18n="xle.refresh">Refresh status</button>
+          </div>
+          <div class="xle-category-tabs" role="tablist" aria-label="XLE categories" data-i18n-aria-label="xle_categories.label">
+            <button type="button" role="tab" id="xle-tab-overview" data-xle-category="overview" aria-controls="xle-category-overview" aria-selected="true" tabindex="0" data-i18n="xle_categories.overview">Overview</button>
+            <button type="button" role="tab" id="xle-tab-characters" data-xle-category="characters" aria-controls="xle-category-characters" aria-selected="false" tabindex="-1" data-i18n="xle_categories.characters">Characters</button>
+            <button type="button" role="tab" id="xle-tab-chat" data-xle-category="chat" aria-controls="xle-category-chat" aria-selected="false" tabindex="-1" data-i18n="xle_categories.chat">Chat &amp; access</button>
+            <button type="button" role="tab" id="xle-tab-connection" data-xle-category="connection" aria-controls="xle-category-connection" aria-selected="false" tabindex="-1" data-i18n="xle_categories.connection">AI connection</button>
+            <button type="button" role="tab" id="xle-tab-voice" data-xle-category="voice" aria-controls="xle-category-voice" aria-selected="false" tabindex="-1" data-i18n="xle_categories.voice">Voice</button>
+            <button type="button" role="tab" id="xle-tab-memories" data-xle-category="memories" aria-controls="xle-category-memories" aria-selected="false" tabindex="-1" data-i18n="xle_categories.memories">Memories</button>
+          </div>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-overview" aria-labelledby="xle-tab-overview" tabindex="0">
+            <h5 class="xle-category-title" data-i18n="xle_categories.overview">Overview</h5>
+          <p class="settings-hint" data-i18n="xle.hint">Review character identities and AI connection readiness. Refresh reads the current status without calling an AI provider or changing your characters.</p>
+          <p class="muted-text xle-message" id="xle-message" role="status" aria-live="polite" data-i18n="xle.initial">Open this section or refresh to load the current status.</p>
+          <div id="xle-results"></div>
+          <div class="xle-heading">
+            <h6 data-i18n="xle.checks_title">Local setup checks</h6>
+            <button type="button" class="btn-sm" id="xle-run-checks" data-i18n="xle.run_checks">Run local checks</button>
+          </div>
+          <p class="settings-hint" data-i18n="xle.checks_hint">Check installed lore, bot bindings, channels, and bot permissions. No AI connection is needed. These checks do not change your setup.</p>
+          <p class="muted-text xle-message" id="xle-checks-message" role="status" aria-live="polite"></p>
+          <div id="xle-checks-results"></div>
+          </section>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-characters" aria-labelledby="xle-tab-characters" tabindex="0" hidden>
+            <h5 class="xle-category-title" data-i18n="xle_categories.characters">Characters</h5>
+          <button type="button" class="btn-sm" id="xle-profiles-refresh" data-i18n="xle_categories.refresh_characters">Refresh character profiles</button>
+          <div id="xle-profiles"></div>
+            <div id="xle-companions-panel">
+              <h6 data-i18n="xle_companions.title">Personal companions</h6>
+              <p class="settings-hint" data-i18n="xle_companions.hint">Create a new companion once in a selected text channel, then assign the person’s actual registered Haven account. A matching username does not grant access automatically. Assignment does not add channel membership or roles. Replies are visible to members of the assigned channel.</p>
+              <p class="settings-hint" data-i18n="xle_companions.noxie_source">Noxie’s full owner-supplied context and confirmed Kokoro mix are installed. His voice remains editable in the Voice category.</p>
+              <button type="button" class="btn-sm" id="xle-companions-load" data-i18n="xle_companions.load">Load companion setup</button>
+              <p id="xle-companions-message" role="status"></p><div id="xle-companions-results"></div>
+            </div>
+
+          </section>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-chat" aria-labelledby="xle-tab-chat" tabindex="0" hidden>
+            <h5 class="xle-category-title" data-i18n="xle_categories.chat">Chat &amp; access</h5>
+          <div id="xle-access-panel">
+            <h6 data-i18n="xle_access.title">Member chat access</h6>
+            <p class="settings-hint" data-i18n="xle_access.hint">Admin only by default. Enabling a character lets registered members of its assigned channel use @mentions and /xle to request replies. Each accepted request uses paid AI. Guest access stays blocked. The shared server limit of 12 attempts per minute still applies; voice, exchanges, credentials and Admin previews stay administrator-only. Ordinary member requests exclude saved notes. Members can explicitly choose their own permitted notes using the character profile.</p>
+            <button type="button" class="btn-sm" id="xle-access-load" data-i18n="xle_access.load">Load chat access settings</button>
+            <p id="xle-access-message" role="status"></p><div id="xle-access-results"></div>
+          </div>
+          <div id="xle-exchange-panel">
+            <h6 data-i18n="xle_exchange.title">Two-character exchange</h6>
+            <p class="settings-hint" data-i18n="xle_exchange.hint">Choose two characters in the same channel. This makes up to two paid AI requests and posts one reply from each. The second character receives your topic and an excerpt of the first reply. No channel history or stored memories are included.</p>
+            <button type="button" class="btn-sm" id="xle-exchange-load" data-i18n="xle_exchange.load">Load available characters</button>
+            <label for="xle-exchange-first" data-i18n="xle_exchange.first">First character</label><select id="xle-exchange-first"></select>
+            <label for="xle-exchange-second" data-i18n="xle_exchange.second">Second character</label><select id="xle-exchange-second"></select>
+            <p id="xle-exchange-destination"></p>
+            <label for="xle-exchange-prompt" data-i18n="xle_exchange.topic">Topic (up to 400 characters)</label>
+            <textarea id="xle-exchange-prompt" maxlength="400" rows="3"></textarea>
+            <button type="button" class="btn-sm" id="xle-exchange-start" disabled data-i18n="xle_exchange.start">Start exchange — up to 2 paid replies</button>
+            <button type="button" class="btn-sm" id="xle-exchange-status" data-i18n="xle_exchange.check_status">Check exchange status</button>
+            <button type="button" class="btn-sm danger" id="xle-exchange-stop" disabled data-i18n="xle_exchange.stop">Stop this exchange</button>
+            <p class="settings-hint" data-i18n="xle_exchange.stop_hint">Stopping prevents remaining replies from being posted. Replies already posted stay in chat. A request already sent to a provider may still be billed.</p>
+            <p id="xle-exchange-state" role="status" aria-live="polite"></p>
+            <p id="xle-exchange-message" role="status" aria-live="polite"></p>
+            <div id="xle-exchange-results"></div>
+          </div>
+          <div id="xle-chat-panel">
+            <h6 data-i18n="xle_chat.title">Ask a character in chat</h6>
+            <p class="settings-hint" data-i18n="xle_chat.hint">Sends your prompt and character lore to the selected AI provider, then posts one reply as the existing bot in its assigned channel. This uses paid API requests. No chat history is collected, and no voice or moderation action is taken.</p>
+            <p class="settings-hint" data-i18n="xle_chat.command_hint">Administrators can also type /xle gnije your prompt in that character’s assigned text channel. Use IDs gnisu, da_scribe, gnije, zytheris, or tachiagarithevoid. This makes a paid request. Only the reply is stored in chat; the command is not posted. Use Reply on a character message to request a paid follow-up using that selected message as context. Temporary messages, threads, scheduled commands, attachments, DMs, and forums are not supported.</p>
+            <h6 data-i18n="xle_chat.pause_title">Character chat pause</h6>
+            <p class="settings-hint" data-i18n="xle_chat.pause_hint">Pauses new character chat requests and prevents pending replies from posting, including exchanges. Existing messages, profiles, member access, AI previews and manual voice controls stay available. Pause persists after restart. A provider request already sent may still be billed; resuming requires a new request.</p>
+            <button type="button" class="btn-sm" id="xle-chat-pause-check" data-i18n="xle_chat.pause_check">Check pause status</button>
+            <button type="button" class="btn-sm" id="xle-chat-pause-toggle" disabled data-i18n="xle_chat.pause_enable">Pause character chat replies</button>
+            <p id="xle-chat-pause-status" role="status" aria-live="polite"></p>
+            <button type="button" class="btn-sm" id="xle-chat-capacity-check" data-i18n="xle_chat.capacity_check">Check request capacity</button>
+            <p class="settings-hint" data-i18n="xle_chat.capacity_hint">Shows the shared chat request limit at the time you check. This is not provider billing or quota information. Member limits still apply. Checking makes no AI request and keeps your draft.</p>
+            <p id="xle-chat-capacity" role="status" aria-live="polite"></p>
+            <button type="button" class="btn-sm" id="xle-chat-load" data-i18n="xle_chat.reload">Refresh character destinations</button>
+            <label for="xle-chat-character" data-i18n="xle_chat.character">Character</label>
+            <select id="xle-chat-character"></select>
+            <p id="xle-chat-target" class="muted-text"></p>
+            <label for="xle-chat-prompt" data-i18n="xle_chat.prompt">Prompt (up to 1,000 characters)</label>
+            <textarea id="xle-chat-prompt" maxlength="1000" rows="3"></textarea>
+            <label><input type="checkbox" id="xle-chat-notes"> <span data-i18n="xle_chat.include_notes">Include my saved member notes for this request</span></label>
+            <p class="settings-hint" data-i18n="xle_chat.notes_hint">Off by default. Includes up to five of your permitted, unexpired memories for this character (700 characters combined). They are sent to the selected AI provider, and the character may mention them in its channel reply. Other members’ memories and channel history are excluded.</p>
+            <button type="button" class="btn-sm" id="xle-chat-notes-review" data-i18n="xle_chat.notes_review">Review notes that would be sent</button>
+            <p id="xle-chat-notes-message" role="status" aria-live="polite"></p>
+            <pre id="xle-chat-notes-preview" class="xle-memory-content"></pre>
+            <button type="button" class="btn-sm" id="xle-chat-ask" disabled data-i18n="xle_chat.ask">Ask and post reply</button>
+            <button type="button" class="btn-sm" id="xle-chat-request-status" data-i18n="xle_chat.check_reply">Check my active reply</button>
+            <button type="button" class="btn-sm" id="xle-chat-stop" disabled data-i18n="xle_chat.stop_reply">Stop my reply</button>
+            <p class="settings-hint" data-i18n="xle_chat.stop_hint">Stopping prevents the pending reply from being posted. A request already sent to the provider may still be billed.</p>
+            <p id="xle-chat-message" class="muted-text xle-message" role="status" aria-live="polite"></p>
+            <p id="xle-chat-reply"></p>
+            <button type="button" class="btn-sm" id="xle-chat-prepare-voice" disabled aria-describedby="xle-chat-voice-hint" data-i18n="xle_chat.prepare_voice">Prepare this reply for voice</button>
+            <p id="xle-chat-voice-hint" class="settings-hint" data-i18n="xle_chat.voice_hint">Copies this reply into Voice → Text to speak and selects its character. Long replies use an editable excerpt of up to 230 characters. Review the text and destination, join if needed, then choose Speak in channel. Preparing does not join, speak, or make another AI request.</p>
+
+          </div>
+          </section>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-connection" aria-labelledby="xle-tab-connection" tabindex="0" hidden>
+            <h5 class="xle-category-title" data-i18n="xle_categories.connection">AI connection</h5>
+          <h6 data-i18n="xle_providers.title">AI provider credentials</h6>
+          <p class="settings-hint" data-i18n="xle_providers.hint">Enter a key and model ID for each provider, then use Save private provider settings below. Keys are encrypted for the Windows account running Haven and are never returned to this page. Blank key fields keep existing keys. Saving makes no provider call.</p>
+          <label><input type="checkbox" id="xle-provider-direct" disabled> <span data-i18n="xle_providers.direct">Allow direct AI requests from Haven (providers see this server’s public IP)</span></label>
+          <fieldset id="xle-provider-openai-fields" disabled>
+            <legend>OpenAI</legend>
+            <p id="xle-provider-openai-status" class="muted-text"></p>
+            <label for="xle-provider-openai-model" data-i18n="xle_providers.model">Model ID</label>
+            <input id="xle-provider-openai-model" type="text" maxlength="120" autocomplete="off">
+            <label for="xle-provider-openai-key" data-i18n="xle_providers.key">New API key (write only)</label>
+            <input id="xle-provider-openai-key" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false">
+            <label><input type="checkbox" id="xle-provider-openai-remove"> <span data-i18n="xle_providers.remove">Remove saved key and disable any environment-key fallback</span></label>
+          </fieldset>
+          <fieldset id="xle-provider-xai-fields" disabled>
+            <legend>xAI</legend>
+            <p id="xle-provider-xai-status" class="muted-text"></p>
+            <label for="xle-provider-xai-model" data-i18n="xle_providers.model">Model ID</label>
+            <input id="xle-provider-xai-model" type="text" maxlength="120" autocomplete="off">
+            <label for="xle-provider-xai-key" data-i18n="xle_providers.key">New API key (write only)</label>
+            <input id="xle-provider-xai-key" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false">
+            <label><input type="checkbox" id="xle-provider-xai-remove"> <span data-i18n="xle_providers.remove">Remove saved key and disable any environment-key fallback</span></label>
+          </fieldset>
+          <div class="xle-heading">
+            <button type="button" class="btn-sm" id="xle-provider-load" data-i18n="xle_providers.reload">Reload provider status</button>
+            <button type="button" class="btn-sm" id="xle-provider-save" disabled data-i18n="xle_providers.save">Save private provider settings</button>
+          </div>
+          <p id="xle-provider-message" class="muted-text xle-message" role="status" aria-live="polite"></p>
+          </section>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-voice" aria-labelledby="xle-tab-voice" tabindex="0" hidden>
+            <h5 class="xle-category-title" data-i18n="xle_categories.voice">Voice</h5>
+          <div id="xle-voice-panel">
+            <div class="xle-heading">
+              <h6 data-i18n="xle_voice.title">Kokoro voice</h6>
+              <button type="button" class="btn-sm" id="xle-voice-load" data-i18n="xle_voice.reload">Reload saved voice settings</button>
+            </div>
+            <p class="settings-hint" data-i18n="xle_voice.hint">Connect Haven to Kokoro on your other computer. Settings and previews are separate from the AI text gateway. Preview audio plays only here, not in a voice channel.</p>
+            <div id="xle-voice-form">
+              <label><input type="checkbox" id="xle-voice-enabled"> <span data-i18n="xle_voice.enabled">Enable Kokoro previews</span></label>
+              <label for="xle-voice-endpoint" data-i18n="xle_voice.endpoint">Kokoro LAN address</label>
+              <input type="url" id="xle-voice-endpoint" placeholder="http://LAN-IP:8880" autocomplete="off" spellcheck="false">
+              <p class="settings-hint" data-i18n="xle_voice.address_hint">Use the private IPv4 address and port from your streamer.bot script. Save before testing. Requests go from the Haven server to that computer.</p>
+              <div class="xle-characters" id="xle-voice-mappings"></div>
+              <p class="settings-hint" data-i18n="xle_voice.phoneme_hint">Gnije starts with your phoneme-first method and falls back to Kokoro speech. The phoneme method uses normal speed; the speed setting applies to direct speech and fallback.</p>
+            </div>
+            <div class="xle-voice-actions">
+              <button type="button" class="btn-sm" id="xle-voice-save" disabled data-i18n="xle_voice.save">Save voice settings</button>
+              <button type="button" class="btn-sm" id="xle-voice-check" disabled data-i18n="xle_voice.check">Test connection</button>
+            </div>
+            <label for="xle-voice-character" data-i18n="xle_voice.character">Preview character</label>
+            <select id="xle-voice-character"></select>
+            <label for="xle-voice-text" data-i18n="xle_voice.text">Preview text (up to 230 characters)</label>
+            <textarea id="xle-voice-text" maxlength="230" rows="3" data-i18n="xle_voice.default_text">Hello. This is a voice preview.</textarea>
+            <button type="button" class="btn-sm" id="xle-voice-preview" disabled data-i18n="xle_voice.preview">Generate voice preview</button>
+            <p id="xle-voice-message" class="muted-text xle-message" role="status" aria-live="polite"></p>
+            <audio id="xle-voice-audio" controls hidden preload="none" data-i18n-aria-label="xle_voice.audio_label" aria-label="Kokoro voice preview"></audio>
+            <h6 data-i18n="xle_channel.title">Speak in a Haven voice channel</h6>
+            <p class="settings-hint" data-i18n="xle_channel.hint">These controls send speech to members in the selected voice channel. Join and speak only when you choose. Closing Settings does not disconnect a joined character; use Leave channel.</p>
+            <label for="xle-channel-character" data-i18n="xle_voice.character">Character</label>
+            <select id="xle-channel-character"></select>
+            <button type="button" class="btn-sm" id="xle-channel-load" data-i18n="xle_channel.load">Load voice channels</button>
+            <label for="xle-channel-rooms" data-i18n="xle_channel.channel">Voice channel</label>
+            <select id="xle-channel-rooms"></select>
+            <div class="xle-voice-actions">
+              <button type="button" class="btn-sm" id="xle-channel-join" data-i18n="xle_channel.join">Join channel</button>
+              <button type="button" class="btn-sm" id="xle-channel-leave" data-i18n="xle_channel.leave">Leave channel</button>
+            </div>
+            <label for="xle-channel-text" data-i18n="xle_channel.text">Text to speak (up to 230 characters)</label>
+            <textarea id="xle-channel-text" maxlength="230" rows="3"></textarea>
+            <div class="xle-voice-actions">
+              <button type="button" class="btn-sm" id="xle-channel-speak" data-i18n="xle_channel.speak">Speak in channel</button>
+              <button type="button" class="btn-sm" id="xle-channel-stop" data-i18n="xle_channel.stop">Stop speech</button>
+            </div>
+            <p id="xle-channel-message" class="muted-text xle-message" role="status" aria-live="polite"></p>
+          </div>          </section>
+          <section class="xle-category-panel" role="tabpanel" id="xle-category-memories" aria-labelledby="xle-tab-memories" tabindex="0" hidden>
+            <h5 class="xle-category-title" data-i18n="xle_categories.memories">Memories</h5>
+            <p class="settings-hint" data-i18n="xle_categories.own_memory_hint">Your own notes, memory permission and retention controls are in Settings → User → Character memories.</p>
+          <div id="xle-memory-panel">
+            <h6 data-i18n="xle_memory.title">Stored character memories</h6>
+            <p class="settings-hint" data-i18n="xle_memory.hint">Review existing memory records. Chat is not collected automatically, and this screen does not create memories or send them to AI providers.</p>
+            <label for="xle-memory-character" data-i18n="xle_memory.character">Character</label>
+            <select id="xle-memory-character"></select>
+            <label for="xle-memory-scope" data-i18n="xle_memory.scope">Memory type</label>
+            <select id="xle-memory-scope">
+              <option value="" data-i18n="xle_memory.all">All types</option>
+              <option value="conversation" data-i18n="xle_memory.conversation">Conversation</option>
+              <option value="member" data-i18n="xle_memory.member">Member</option>
+              <option value="lore_event" data-i18n="xle_memory.lore_event">Lore event</option>
+            </select>
+            <label for="xle-memory-scope-id" data-i18n="xle_memory.scope_id">Exact memory scope ID (optional)</label>
+            <input type="text" id="xle-memory-scope-id" maxlength="128" autocomplete="off" aria-describedby="xle-memory-scope-id-hint">
+            <p class="settings-hint" id="xle-memory-scope-id-hint" data-i18n="xle_memory.scope_id_hint">Choose a memory type and enter the ID displayed on a memory card to find records for that member, conversation, or lore event.</p>
+            <label for="xle-memory-search" data-i18n="xle_memory.search">Find exact text (optional)</label>
+            <input type="search" id="xle-memory-search" maxlength="200" autocomplete="off" aria-describedby="xle-memory-search-hint">
+            <p class="settings-hint" id="xle-memory-search-hint" data-i18n="xle_memory.search_hint">Case-sensitive. Finds literal text within stored memories for the selected character and type. Leave blank to view all. Choose Load stored memories to search; no AI request is made.</p>
+            <button type="button" class="btn-sm" id="xle-memory-load" data-i18n="xle_memory.load">Load stored memories</button>
+            <button type="button" class="btn-sm" id="xle-memory-clear-filters" data-i18n="xle_memory.clear_filters">Clear filters</button>
+            <p id="xle-memory-message" role="status" aria-live="polite"></p>
+            <div id="xle-memory-results"></div>
+            <button type="button" class="btn-sm" id="xle-memory-newer" hidden data-i18n="xle_memory.newer">Newer memories</button>
+            <button type="button" class="btn-sm" id="xle-memory-older" hidden data-i18n="xle_memory.older">Older memories</button>
+          </div>
+          </section>
         </div>
 
         <!-- Ferry: Haven <-> Discord bridge (Admin only) -->
@@ -5509,7 +5754,7 @@
   <!-- Shared with the server (src/automod.js requires the same file) so both
        sides reach identical verdicts on a link. Must load before app.js. -->
   <script src="/js/automod-rules.js?v=4.27.27"></script>
-  <script type="module" src="/js/app.js?v=4.27.48"></script>
+  <script type="module" src="/js/app.js?v=4.27.118"></script>
   <script src="/js/plugin-loader.js?v=4.24.18"></script>
   <script src="/js/modules/stream-debug.js?v=4.21.0"></script>
   <script src="/js/password-eye.js?v=4.21.0"></script>

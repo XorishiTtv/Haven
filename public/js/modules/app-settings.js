@@ -6,6 +6,8 @@
 export default {
 
 _bindSettings() {
+  this._bindXleSettings();
+  this._bindXleMemberMemory?.();
   // ── Settings popout modal ────────────────────────────
   const openSettingsModal = () => {
     this._snapshotAdminSettings();
@@ -95,7 +97,7 @@ _bindSettings() {
       if (adminBody) adminBody.style.display = '';
       if (userNav) userNav.style.display = 'none';
       if (adminNav) adminNav.style.display = '';
-      if (saveBar) saveBar.style.display = '';
+      if (saveBar) saveBar.style.display = this._spPage?.admin === 'xle' ? 'none' : '';
       // Activate first admin nav item
       document.querySelectorAll('.settings-nav-item').forEach(n => n.classList.remove('active'));
       const firstAdmin = adminNav?.querySelector('.settings-nav-item:not([style*="display: none"])');

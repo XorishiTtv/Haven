@@ -768,6 +768,7 @@ _syncSettingsNav() {
     'section-large-server': [],   // admin only: the relay opens ports on the host
     'section-tunnel':       ['manage_server'],
     'section-bots':         ['manage_server', 'manage_webhooks'],
+    'section-xle':          [],
     'section-ferry':        [],
     'section-custom-tos':   [],
     'section-import':       ['manage_server'],
@@ -893,7 +894,7 @@ _syncSettingsNav() {
   const saveBar = document.querySelector('.admin-save-bar');
   if (saveBar) {
     const adminTabActive = adminTab?.classList.contains('active');
-    saveBar.style.display = (hasAnyAdminAccess && adminTabActive) ? '' : 'none';
+    saveBar.style.display = (hasAnyAdminAccess && adminTabActive && this._spPage?.admin !== 'xle') ? '' : 'none';
   }
 },
 

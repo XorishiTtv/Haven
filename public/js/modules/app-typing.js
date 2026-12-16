@@ -21,6 +21,15 @@ _setupTyping() {
     if (this.user && data.userId != null && data.userId === this.user.id) return;
     this._typingAdd(data.channelCode, data.userId, data.username);
   });
+  this.socket.on('user-typing-stop', (data) => {
+    if (!data?.channelCode) return;
+    const typers = this._typers.get(data.channelCode);
+    if (typers?.delete(this._typingKey(data.userId, data.username))) this._typingRender();
+  });
+  this.socket.on('disconnect', () => {
+    this._typers.clear();
+    this._typingRender();
+  });
   // Their message arrived: they are done typing it.
   this.socket.on('new-message', (data) => {
     const msg = data && data.message;

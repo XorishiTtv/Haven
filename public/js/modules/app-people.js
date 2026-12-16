@@ -121,7 +121,7 @@ _bindPeople() {
     const userItem = e.target.closest('.user-item');
     if (!userItem) return;
     const userId = parseInt(userItem.dataset.userId);
-    if (isNaN(userId) || userId === this.user.id) return;
+    if (isNaN(userId) || userId < 0 || userId === this.user.id) return;
     this.socket.emit('start-dm', { targetUserId: userId });
   });
 
