@@ -1,0 +1,21 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const Database=require('better-sqlite3');
+const {refreshCharacter}=require('../src/xle/profileUpdates');
+test('profile updates reach only current authorized members and expose no bot credentials',t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());
+ db.exec(`CREATE TABLE users(id INTEGER,is_admin INTEGER);CREATE TABLE bans(user_id INTEGER);
+ CREATE TABLE channel_members(channel_id INTEGER,user_id INTEGER);CREATE TABLE channels(id INTEGER,code TEXT,role_gate TEXT);
+ CREATE TABLE xle_characters(character_id TEXT,channel_id INTEGER,webhook_id INTEGER);
+ INSERT INTO channels VALUES(1,'12345678','gate');INSERT INTO xle_characters VALUES('gnije',1,5);
+ INSERT INTO users VALUES(1,1),(2,0),(3,0),(4,0),(5,0),(6,0);
+ INSERT INTO channel_members VALUES(1,1),(1,2),(1,3),(1,5),(1,6);INSERT INTO bans VALUES(5);`);
+ const events=[];
+ const sockets=new Map([1,2,3,4,5,6].map(id=>[id,{connected:id!==6,user:{id},emit:(name,data)=>events.push({id,name,data})}]));
+ const profile={id:-5,characterId:'gnije',isXleBot:true,username:'Gnije'};
+ const deps={db,io:{of:()=>({sockets})},getActions:()=>({roster:()=>[profile]}),roleGateAllows:id=>id===2};
+ refreshCharacter(deps,'gnije');assert.deepEqual(events.map(e=>e.id),[1,2]);
+ assert.deepEqual(events[0].data,{channelCode:'12345678',profile});
+ events.length=0;refreshCharacter(deps,null,5);assert.equal(events.length,2);
+ events.length=0;refreshCharacter(deps,null,999);assert.equal(events.length,0);
+});

@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+test('typing stop removes only its character and disconnect clears stale indicators',()=>{
+ const listeners={},nodes={'typing-indicator':{},'dm-pip-typing':{}};
+ const context=vm.createContext({module:{exports:{}},document:{getElementById:id=>nodes[id]},Date,Map,setTimeout:()=>1,clearTimeout:()=>{},t:(key,args)=>args?.name || key});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/js/modules/app-typing.js'),'utf8').replace('export default','module.exports ='),context);
+ const app={...context.module.exports,socket:{on:(event,fn)=>listeners[event]=fn},user:{id:1},currentChannel:'channel-a',_getNickname:(id,name)=>name};
+ app._setupTyping();
+ listeners['user-typing']({channelCode:'channel-a',userId:-1,username:'Gnisu'});
+ listeners['user-typing']({channelCode:'channel-a',userId:2,username:'Member'});
+ listeners['user-typing-stop']({channelCode:'channel-b',userId:-1,username:'Gnisu'});
+ assert.equal(app._typers.get('channel-a').size,2);
+ listeners['user-typing-stop']({channelCode:'channel-a',userId:-1,username:'Gnisu'});
+ assert.equal(nodes['typing-indicator'].textContent,'Member');
+ listeners.disconnect();assert.equal(app._typers.size,0);assert.equal(nodes['typing-indicator'].textContent,'');
+});

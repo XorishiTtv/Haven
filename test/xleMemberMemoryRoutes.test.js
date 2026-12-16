@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');const express=require('express');const {once}=require('node:events');const Database=require('better-sqlite3');
+test('registered members review/delete only their own records without Admin access; banned, guest and stale sessions are refused',async t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT,is_guest INTEGER);CREATE TABLE bans(user_id INTEGER);CREATE TABLE xle_memories(id INTEGER PRIMARY KEY,character_id TEXT,scope TEXT,scope_id TEXT,content TEXT,created_at TEXT);
+ INSERT INTO users VALUES(2,'member',0),(3,'other',0),(4,'guest',1),(5,'banned',0);INSERT INTO bans VALUES(5);
+ INSERT INTO xle_memories VALUES(1,'gnije','member','2','Own note','today'),(2,'gnije','member','3','Other member','today'),(3,'gnije','conversation','2','Conversation note','today');`);
+ require('../src/xle/memoryPolicy').install(db);
+ const sandbox={module:{exports:{}},require:id=>id==='../database'?{getDb:()=>db}:id==='../xle/memberMemory'?require('../src/xle/memberMemory'):id==='../xle/memoryPolicy'?require('../src/xle/memoryPolicy'):require(id)};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/routes/xleMemberMemory.js'),'utf8'),sandbox);
+ const users={member:{id:2,username:'member'},guest:{id:4,username:'guest'},banned:{id:5,username:'banned'},stale:{id:2,username:'old'}};
+ const app=express();sandbox.module.exports({app,verifyToken:token=>users[token]});
+ const server=app.listen(0,'127.0.0.1');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));await once(server,'listening');const base='http://127.0.0.1:'+server.address().port+'/api/xle/member-memories';
+ assert.equal((await fetch(base)).status,401);
+ for(const token of ['guest','banned','stale'])assert.equal((await fetch(base,{headers:{Authorization:'Bearer '+token}})).status,403);
+ const headers={Authorization:'Bearer member'};const response=await fetch(base+'?user_id=3',{headers});assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const listing=await response.json();assert.equal(listing.total,1);assert.equal(listing.memories[0].content,'Own note');
+ assert.equal((await fetch(base+'/2',{headers,method:'DELETE'})).status,404);assert.equal((await fetch(base+'/3',{headers,method:'DELETE'})).status,404);
+ const preferences=await (await fetch(base+'/preferences',{headers})).json();assert.equal(preferences.enabled,false);
+ const saved=await fetch(base+'/preferences',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({user_id:3,enabled:true,retention_days:7})});assert.equal(saved.status,200);
+ assert.equal(require('../src/xle/memoryPolicy').read(db,2).enabled,true);assert.equal(require('../src/xle/memoryPolicy').read(db,3).enabled,false);
+ assert.equal((await fetch(base+'/1',{headers,method:'DELETE'})).status,200);assert.equal(db.prepare('SELECT COUNT(*) n FROM xle_memories').get().n,2);
+});

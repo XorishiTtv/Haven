@@ -123,3 +123,8 @@ test('toReplyContext for a normal user keeps user_id and display name', () => {
     }
   );
 });
+
+test('XLE reply authors use their character name without a bot prefix', () => {
+  assert.equal(replyAuthorUsername({is_webhook:1,is_xle_bot:1,webhook_username:'Gnisu'}),'Gnisu');
+  assert.equal(replyAuthorUsername({is_webhook:1,is_xle_bot:0,webhook_username:'Gnisu'}),'[BOT] Gnisu');
+});

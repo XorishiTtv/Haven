@@ -1,0 +1,31 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');const express=require('express');const {once}=require('node:events');const Database=require('better-sqlite3');
+test('memory review/delete API requires current admin, disables caching and confines deletion to one character',async t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());
+ db.exec(`CREATE TABLE xle_memories(id INTEGER PRIMARY KEY,character_id TEXT,scope TEXT,scope_id TEXT,content TEXT,created_at TEXT);
+ INSERT INTO xle_memories VALUES(1,'gnije','member','42','Note','today'),(2,'zytheris','member','42','Other note','today'); ALTER TABLE xle_memories ADD COLUMN expires_at TEXT;`);
+ let admin=true;
+ const sandbox={module:{exports:{}},console,require:id=>{
+  if(id==='../database')return {getDb:()=>db};
+  if(id==='../xle/registry')return {readConfig:()=>({characters:[{id:'gnije'},{id:'zytheris'}]})};
+  if(id==='../xle/memoryReview')return require('../src/xle/memoryReview');
+  return id.startsWith('../')?{}:require(id);
+ }};
+ vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/routes/xle.js'),'utf8'),sandbox);
+ const app=express();sandbox.module.exports({app,verifyToken:token=>token==='test'?{id:1}:null,verifyAdminFromDb:()=>admin});
+ const server=app.listen(0,'127.0.0.1');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));await once(server,'listening');
+ const base='http://127.0.0.1:'+server.address().port+'/api/xle/memories/';const headers={Authorization:'Bearer test'};
+ assert.equal((await fetch(base+'gnije')).status,401);
+ admin=false;assert.equal((await fetch(base+'gnije',{headers})).status,403);
+ assert.equal((await fetch(base+'gnije/1',{headers,method:'DELETE'})).status,403);
+ admin=true;const listing=await fetch(base+'gnije',{headers});assert.equal(listing.headers.get('cache-control'),'no-store');assert.equal((await listing.json()).total,1);
+ assert.equal((await fetch(base+'unknown',{headers})).status,404);
+ assert.equal((await fetch(base+'gnije?scope=invalid',{headers})).status,400);
+ const searched=await fetch(base+'gnije?q=Note&scope=member',{headers});assert.equal(searched.headers.get('cache-control'),'no-store');assert.equal((await searched.json()).total,1);
+ assert.equal((await (await fetch(base+'gnije?q=Other',{headers})).json()).total,0);
+ assert.equal((await fetch(base+'gnije?q=a&q=b',{headers})).status,400);
+ assert.equal((await fetch(base+'gnije?q='+ 'x'.repeat(201),{headers})).status,400);
+ assert.equal((await fetch(base+'gnije/2',{headers,method:'DELETE'})).status,404);
+ assert.equal((await fetch(base+'gnije/1',{headers,method:'DELETE'})).status,200);
+ assert.equal(db.prepare('SELECT content FROM xle_memories WHERE id=2').get().content,'Other note');
+});

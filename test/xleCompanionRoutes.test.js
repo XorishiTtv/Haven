@@ -1,0 +1,40 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');const express=require('express');const {once}=require('node:events');const Database=require('better-sqlite3');
+test('only admins can assign a companion, using an existing registered account with channel access',async t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,username TEXT,display_name TEXT,is_guest INTEGER,is_admin INTEGER);CREATE TABLE bans(user_id INTEGER);CREATE TABLE mutes(user_id INTEGER,expires_at TEXT);CREATE TABLE channel_members(channel_id INTEGER,user_id INTEGER);
+ CREATE TABLE channels(id INTEGER PRIMARY KEY,name TEXT,is_dm INTEGER,is_forum INTEGER,text_enabled INTEGER,read_only INTEGER,role_gate TEXT);CREATE TABLE xle_characters(character_id TEXT PRIMARY KEY,webhook_id INTEGER,channel_id INTEGER);
+ INSERT INTO users VALUES(1,'admin','Admin',0,1),(2,'sparklesit','Sparklesit',0,0),(3,'other','Other',0,0);INSERT INTO channels VALUES(1,'General',0,0,1,0,NULL);INSERT INTO channel_members VALUES(1,2);INSERT INTO xle_characters VALUES('noxie',6,1);`);
+ require('../src/xle/companions').install(db);require('../src/xle/chatPolicy').install(db);
+ let admin=true;const sandbox={module:{exports:{}},console,require:id=>{
+ if(id==='../database')return {getDb:()=>db};if(id==='../xle/registry')return {readConfig:()=>({characters:[{id:'noxie',name:'Noxie',enabled:true,owner_required:true,companion_for:'Sparklesit'}]})};
+ if(id==='../xle/storage')return {binding:(db,id)=>db.prepare('SELECT * FROM xle_characters WHERE character_id=?').get(id)};
+ if(['../xle/companions','../xle/chatPolicy','../botAccess'].includes(id))return require('../src/'+id.slice(3));return id.startsWith('../')?{}:require(id);
+ }};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/routes/xle.js'),'utf8'),sandbox);
+ const app=express();sandbox.module.exports({app,verifyToken:token=>token==='admin'?{id:1}:null,verifyAdminFromDb:()=>admin});const server=app.listen(0,'127.0.0.1');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));await once(server,'listening');
+ const base='http://127.0.0.1:'+server.address().port+'/api/xle/companions',headers={Authorization:'Bearer admin','Content-Type':'application/json'};
+ const listing=await (await fetch(base,{headers})).json();assert.equal(listing.characters[0].user_id,null);
+ const found=await (await fetch(base+'/members?q=spark',{headers})).json();assert.equal(found.members[0].id,2);
+ const eligible=await (await fetch(base+'/members?q=spark&character_id=noxie',{headers})).json();
+ assert.deepEqual(eligible.members.map(member=>member.id),[2]);
+ db.prepare('UPDATE users SET display_name=? WHERE id=2').run('Celestial Keeper');
+ const displayMatch=await (await fetch(base+'/members?q=celestial&character_id=noxie',{headers})).json();
+ assert.deepEqual(displayMatch.members.map(member=>member.id),[2]);
+ db.exec("INSERT INTO users VALUES(4,'asparklesit','Community member',0,0),(5,'aalias','Sparklesit',0,0),(6,'sparklesitfan','Fan',0,0); INSERT INTO channel_members VALUES(1,4),(1,5),(1,6)");
+ const ranked=await (await fetch(base+'/members?q=sparklesit&character_id=noxie',{headers})).json();
+ assert.deepEqual(ranked.members.map(member=>member.id),[2,5,6,4]);
+ const ineligible=await (await fetch(base+'/members?q=other&character_id=noxie',{headers})).json();
+ assert.deepEqual(ineligible.members,[]);
+ admin=false;assert.equal((await fetch(base+'/noxie',{method:'PUT',headers,body:JSON.stringify({user_id:2,allow_chat:true})})).status,403);admin=true;
+ assert.equal((await fetch(base+'/noxie',{method:'PUT',headers,body:JSON.stringify({user_id:3,allow_chat:true})})).status,400);
+ assert.equal((await fetch(base+'/noxie',{method:'PUT',headers,body:JSON.stringify({user_id:2,allow_chat:true})})).status,200);
+ assert.equal(require('../src/xle/companions').owner(db,'noxie'),2);assert.equal(require('../src/xle/chatPolicy').read(db,'noxie').allow_members,true);
+ db.exec("INSERT INTO mutes VALUES(2,'2099-01-01 12:34:56')");
+ const muted=await (await fetch(base,{headers})).json();
+ assert.equal(muted.characters[0].assignment_state,'muted');
+ assert.equal(muted.characters[0].mute_expires_at,'2099-01-01T12:34:56Z');
+ db.exec('DELETE FROM channel_members WHERE user_id=2');
+ const changed=await (await fetch(base,{headers})).json();
+ assert.equal(changed.characters[0].assignment_needs_attention,true);
+ assert.equal(changed.characters[0].user_id,2);
+});
+
