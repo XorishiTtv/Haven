@@ -27,6 +27,9 @@ function readConfig(file = CONFIG_FILE) {
         typeof character.name !== 'string' || character.name.length < 1 || character.name.length > 64 ||
         typeof character.role !== 'string' || character.role.length > 64 ||
         !VALID_PROVIDERS.has(character.provider) || !FILE.test(character.personality_file) ||
+        (character.owner_required!==undefined && typeof character.owner_required!=='boolean') ||
+        (character.voice_optional!==undefined && typeof character.voice_optional!=='boolean') ||
+        (character.companion_for!==undefined && (typeof character.companion_for!=='string' || !character.companion_for.trim() || character.companion_for.length>64)) ||
         typeof character.enabled !== 'boolean') {
       throw new Error('Invalid XLE character configuration');
     }

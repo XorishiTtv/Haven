@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "enabled": false,
+  "enabled": true,
   "default_provider": "openai",
   "memory": {
     "max_entries_per_scope": 100
@@ -45,6 +45,17 @@
       "provider": "openai",
       "personality_file": "tachiagarithevoid.txt",
       "enabled": true
+    },
+    {
+      "id": "noxie",
+      "name": "Noxie",
+      "role": "personal_companion",
+      "provider": "openai",
+      "personality_file": "noxie.txt",
+      "enabled": true,
+      "owner_required": true,
+      "companion_for": "Sparklesit",
+      "voice_optional": true
     }
   ]
 }

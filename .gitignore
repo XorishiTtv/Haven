@@ -2,6 +2,8 @@ node_modules/
 haven.db
 haven.db-shm
 haven.db-wal
+xle.credentials.json
+xle.credentials.json.*.tmp
 .env
 certs/
 public/uploads/*
@@ -45,3 +47,8 @@ dist/
 backups/
 checklist-*.md
 config/
+# Local runtime files (added before Phase 2 commit)
+xle.voice.json
+*.log
+*.db
+auto-backups/

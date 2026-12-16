@@ -489,7 +489,7 @@ function setupSocketHandlers(io, db, opts = {}) {
   // appearing in @mention autocomplete, so filter them here (the one place
   // this list is built) rather than in each caller.
   function getMentionableChannelMembers(channelId) {
-    return db.prepare(`
+    const members = db.prepare(`
       SELECT u.id, COALESCE(u.display_name, u.username) as username, u.username as loginName,
              CASE WHEN u.birthday_hidden = 0 THEN substr(u.birthday, 6) END as birthday FROM users u
       JOIN channel_members cm ON u.id = cm.user_id
@@ -497,6 +497,7 @@ function setupSocketHandlers(io, db, opts = {}) {
       WHERE cm.channel_id = ? AND b.user_id IS NULL
       ORDER BY COALESCE(u.display_name, u.username)
     `).all(channelId);
+    return members.concat(opts.getXleChatActions?.()?.roster(channelId) || []);
   }
 
   // ── broadcastChannelLists (debounced, shared timer) ─────
@@ -932,6 +933,9 @@ function setupSocketHandlers(io, db, opts = {}) {
       users = Array.from(onlineMap.values());
     }
 
+    if (mode !== 'none' && channel && !channel.is_dm) {
+      users.push(...(opts.getXleChatActions?.()?.roster(channel.id) || []));
+    }
     users.sort(byPresence);
 
     return { users, mode };
@@ -2572,7 +2576,14 @@ function setupSocketHandlers(io, db, opts = {}) {
     }
 
     // ── Slash command processor (per-socket) ──────────────
-    function processSlashCommand(cmd, arg, username, channelId, channelCode) {
+    const handleXleCommand = require('../xle/chatCommand').createXleCommand({
+      socket, db, getActions: opts.getXleChatActions
+    });
+    function processSlashCommand(cmd, arg, username, channelId, channelCode, conversation=null) {
+      if (cmd === 'xle') {
+        handleXleCommand(arg, channelId, channelCode,conversation);
+        return { botCommand: true };
+      }
       const commands = {
         shrug:     () => ({ content: `${arg ? arg + ' ' : ''}¯\\_(ツ)_/¯` }),
         tableflip: () => ({ content: `${arg ? arg + ' ' : ''}(╯°□°)╯︵ ┻━┻` }),
@@ -2679,6 +2690,8 @@ function setupSocketHandlers(io, db, opts = {}) {
       ferry, ferryLinksFor, parseFerryTarget, ferryRelay, ferryRelayReply,
       // Slash commands
       processSlashCommand,
+      getXleMention: (text, channelId) => text.startsWith('@') ? require('../xle/chatMention').matchMention(text, getMentionableChannelMembers(channelId)) : null,
+      getXleReplyTarget:(parentId,channelId)=>opts.getXleChatActions?.()?.replyTarget(parentId,channelId),
       // Music helpers
       resolveSpotifyToYouTube, searchYouTube, fetchYouTubePlaylist,
       extractYouTubeVideoId, resolveMusicMetadata,
@@ -2706,6 +2719,7 @@ function setupSocketHandlers(io, db, opts = {}) {
       getUploadUsage, botAudioManager,
       // Ban-filtered channel roster used by @mention autocomplete
       getMentionableChannelMembers,
+      getXleMembers: channelId => opts.getXleChatActions?.()?.roster(channelId) || [],
       // IP-ban cache invalidator (server.js HTTP-side cache)
       invalidateIpBanCache,
       // Constants
@@ -2874,7 +2888,7 @@ function setupSocketHandlers(io, db, opts = {}) {
 
   // Handed back so server.js can mount the account-linking HTTP routes against
   // the same engine instance the socket layer is using.
-  return { activity, state, userHasPermission, getUserEffectiveLevel, rotatePrivateCodesAfterRemoval, broadcastChannelLists, syncRoleGateMemberships, settingEffects, logAudit, roleGateAllows, refreshRoleHolders: roleRefresh.refreshRoleHolders, sendPushNotifications };
+  return { refreshXleCharacter: (id,webhookId) => require('../xle/profileUpdates').refreshCharacter({db,io,getActions:opts.getXleChatActions,roleGateAllows},id,webhookId), activity, state, userHasPermission, getUserEffectiveLevel, rotatePrivateCodesAfterRemoval, broadcastChannelLists, syncRoleGateMemberships, settingEffects, logAudit, roleGateAllows, refreshRoleHolders: roleRefresh.refreshRoleHolders, sendPushNotifications };
 }
 
 module.exports = { setupSocketHandlers, sanitizeText, sanitizeSoundName, sanitizeBorderTransform, toReplyContext };

@@ -22,6 +22,18 @@ function install(db) {
     CREATE INDEX IF NOT EXISTS idx_xle_memory_scope
       ON xle_memories(character_id, scope, scope_id, id DESC);
   `);
+  require('./memoryPolicy').install(db);
+  require('./chatPolicy').install(db);
+  require('./chatControl').install(db);
+  require('./companions').install(db);
+  const profiles=require('./profiles');
+  profiles.install(db);
+  const config=require('./registry').readConfig();
+  for(const character of config.characters) {
+    if(binding(db,character.id) && !db.prepare('SELECT 1 FROM xle_profiles WHERE character_id=?').get(character.id)) {
+      profiles.save(db,character,profiles.read(db,character));
+    }
+  }
 }
 
 function binding(db, characterId) {
@@ -51,6 +63,8 @@ function provision(db, character, channelId, adminId) {
       VALUES (?, ?, ?)
       ON CONFLICT(character_id) DO UPDATE SET webhook_id = excluded.webhook_id, channel_id = excluded.channel_id
     `).run(character.id, webhookId, channelId);
+    const profiles=require('./profiles');
+    profiles.save(db,character,profiles.read(db,character));
     return { character_id: character.id, webhook_id: webhookId, channel_id: channelId };
   })();
 }
@@ -62,8 +76,9 @@ function remember(db, characterId, scope, scopeId, content, limit = 100) {
       typeof content !== 'string' || !content.trim() || content.length > 2000 ||
       !Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error('Invalid XLE memory');
   return db.transaction(() => {
-    db.prepare('INSERT INTO xle_memories (character_id, scope, scope_id, content) VALUES (?, ?, ?, ?)')
-      .run(characterId, scope, scopeId, content.trim());
+    const expiresAt=scope==='member'?require('./memoryPolicy').expiry(db,scopeId):null;
+    const inserted=db.prepare('INSERT INTO xle_memories (character_id, scope, scope_id, content, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .run(characterId, scope, scopeId, content.trim(),expiresAt);
     db.prepare(`
       DELETE FROM xle_memories WHERE character_id = ? AND scope = ? AND scope_id = ?
       AND id NOT IN (
@@ -71,6 +86,7 @@ function remember(db, characterId, scope, scopeId, content, limit = 100) {
         ORDER BY id DESC LIMIT ?
       )
     `).run(characterId, scope, scopeId, characterId, scope, scopeId, limit);
+    return Number(inserted.lastInsertRowid);
   })();
 }
 
@@ -78,9 +94,11 @@ function recall(db, characterId, scope, scopeId, limit = 20) {
   if (!['conversation', 'member', 'lore_event'].includes(scope) ||
       typeof scopeId !== 'string' || scopeId.length > 128 ||
       !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid XLE memory query');
+  if(scope==='member' && !require('./memoryPolicy').permitted(db,scopeId))return [];
   return db.prepare(`
     SELECT id, content, created_at FROM xle_memories
     WHERE character_id = ? AND scope = ? AND scope_id = ?
+      AND (expires_at IS NULL OR julianday(expires_at)>julianday('now'))
     ORDER BY id DESC LIMIT ?
   `).all(characterId, scope, scopeId, limit).reverse();
 }

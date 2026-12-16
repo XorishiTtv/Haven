@@ -56,7 +56,7 @@ function sizeRefusal(content, channel, { maxChars, maxAttachments, forumTopic = 
 
 module.exports = function register(socket, ctx) {
   const { io, db, state, userHasPermission, getUserEffectiveLevel, getChannelRoleChain,
-          sendPushNotifications, fireWebhookCallbacks, fireWebhookEvent, processSlashCommand,
+          sendPushNotifications, fireWebhookCallbacks, fireWebhookEvent, processSlashCommand, getXleMention, getXleReplyTarget,
           touchVoiceActivity, floodCheck, enforceAutomod, parseFerryTarget, ferryRelay, ferryRelayReply,
           logAudit } = ctx;
   const { slowModeTracker } = state;
@@ -185,7 +185,8 @@ module.exports = function register(socket, ctx) {
   // Reply banners must match message rendering: bots live in webhook_* with
   // user_id NULL, so a users-table COALESCE alone becomes "[Deleted User]".
   const REPLY_CONTEXT_SELECT = `
-    SELECT m.id, m.content, m.user_id, m.is_webhook, m.webhook_username, m.imported_from, m.persona_username,
+    SELECT m.id, m.content, m.user_id, m.is_webhook, m.webhook_id, m.webhook_username, m.imported_from, m.persona_username,
+           EXISTS(SELECT 1 FROM xle_characters xc WHERE xc.webhook_id = m.webhook_id) AS is_xle_bot,
            COALESCE(u.display_name, u.username, '[Deleted User]') as username
     FROM messages m LEFT JOIN users u ON m.user_id = u.id`;
 
@@ -202,7 +203,7 @@ module.exports = function register(socket, ctx) {
   // Likes minus dislikes, for the Most liked order (#5742).
   const FORUM_SCORE = '(SELECT COALESCE(SUM(v.value), 0) FROM forum_votes v WHERE v.message_id = m.id)';
   const FORUM_SELECT = `
-    SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.title, m.tags, m.closed, m.nsfw,
+    SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.title, m.tags, m.closed, m.nsfw,
            COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
            COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile,
            ${FORUM_ACTIVITY} AS activity_at, ${FORUM_SCORE} AS score
@@ -303,7 +304,7 @@ module.exports = function register(socket, ctx) {
       messages = forumHistory(channel.id, { before, after, around, limit, sort, tags, tagMode });
     } else if (before) {
       messages = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
@@ -312,7 +313,7 @@ module.exports = function register(socket, ctx) {
       `).all(channel.id, before, floor, limit);
     } else if (after) {
       messages = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
@@ -322,7 +323,7 @@ module.exports = function register(socket, ctx) {
     } else if (around) {
       const half = Math.floor(limit / 2);
       const beforeMsgs = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
@@ -330,14 +331,14 @@ module.exports = function register(socket, ctx) {
         ORDER BY m.created_at DESC, m.id DESC LIMIT ?
       `).all(channel.id, around, floor, half);
       const targetMsg = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
         WHERE m.channel_id = ? AND m.id = ? AND m.id > ?
       `).all(channel.id, around, floor);
       const afterMsgs = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
@@ -348,7 +349,7 @@ module.exports = function register(socket, ctx) {
       messages = [...beforeMsgs.reverse(), ...targetMsg, ...afterMsgs];
     } else {
       messages = db.prepare(`
-        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
+        SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.poll_data, m.burn_seconds, m.burning_started_at, m.destruct_at, m.persona_id, m.persona_username, m.persona_avatar, m.break_chain, m.ferry_target, m.type, m.silent, m.nsfw,
                COALESCE(u.display_name, u.username, '[Deleted User]') as real_username,
                COALESCE(m.persona_username, m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, u.avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
         FROM messages m LEFT JOIN users u ON m.user_id = u.id
@@ -565,6 +566,10 @@ module.exports = function register(socket, ctx) {
         obj.avatar = m.persona_avatar || null;
         obj.avatar_shape = 'circle';
         obj.border = null; obj.borderTransform = null; obj.animateProfile = 'trigger'; // persona identity, not the user's frame
+      }
+      if (m.is_webhook && !m.imported_from && m.webhook_id) {
+        const character=ctx.getXleMembers?.(channel.id).find(u=>u.id===-m.webhook_id);
+        if(character) Object.assign(obj,{username:character.username,user_id:character.id,isXleBot:true,xleProfile:character,avatar:character.avatar,avatar_shape:character.avatarShape});
       }
       return obj;
     });
@@ -1331,6 +1336,8 @@ module.exports = function register(socket, ctx) {
       return socket.emit('error-msg', 'This channel is read-only');
     }
 
+    const addressedCharacter = getXleMention?.(content.trim(), channel.id);
+
     // Strip @everyone / @here from senders who lack mention_everyone, so
     // unauthorized users can't trigger an everyone-mention notification.
     // We replace the trigger with a zero-width-joined form so the visible
@@ -1426,8 +1433,18 @@ module.exports = function register(socket, ctx) {
     const trimmed = content.trim();
     const isImage = data.isImage === true;
     const isUpload = /^\/uploads\b/i.test(trimmed);
-    const isPath = trimmed.startsWith('/') && trimmed.indexOf('/', 1) !== -1;
-    const slashMatch = (!isImage && !isUpload && !isPath) ? trimmed.match(/^\/([a-zA-Z]+)(?:\s+(.*))?$/) : null;
+    const mention = !isImage && !isUpload ? addressedCharacter : null;
+    if (mention?.ambiguous) return socket.emit('error-msg', 'That name also belongs to a member. Use /xle ' + mention.id + ' prompt.');
+    const followup=!isImage && !isUpload && !trimmed.startsWith('/') && isInt(data.replyTo) ? getXleReplyTarget?.(data.replyTo,channel.id) : null;
+    if(followup && mention && followup.id!==mention.id)return socket.emit('error-msg','Reply to the same character you are addressing.');
+    const isXleCommand = !!mention || !!followup || /^\/xle(?:\s|$)/i.test(trimmed);
+    if (isXleCommand && (destructAt || data.burnSeconds || (data.replyTo && !followup) || data.bundled || isImage)) {
+      return socket.emit('error-msg', 'XLE commands do not support self-destruct, replies, or attachments. Send a standalone /xle command.');
+    }
+    const isPath = !isXleCommand && trimmed.startsWith('/') && trimmed.indexOf('/', 1) !== -1;
+    const slashMatch = (!isImage && !isUpload && !isPath) ? (isXleCommand
+      ? trimmed.match(/^\/(xle)(?:\s+([\s\S]*))?$/i)
+      : trimmed.match(/^\/([a-zA-Z]+)(?:\s+(.*))?$/)) : null;
     if (slashMatch) {
       const cmd = slashMatch[1].toLowerCase();
       const arg = (slashMatch[2] || '').trim();
@@ -1686,6 +1703,12 @@ module.exports = function register(socket, ctx) {
       }
 
       io.to(`channel:${code}`).emit('new-message', { channelCode: code, message });
+      // Mentions are normal chat: commit and broadcast the sender's message first.
+      // A provider failure or rejected AI request must not erase that message.
+      if (mention || followup) {
+        const id=mention?.id || followup.id,prompt=mention ? mention.prompt : finalContent;
+        processSlashCommand('xle', id + ' ' + prompt, socket.user.username, channel.id, code,{source_id:Number(result.lastInsertRowid),...(followup?{parent_id:followup.parent_id}:{})});
+      }
       // Burn messages must not reveal their content in push notifications:
       // the whole point is that the recipient has to actively reveal them.
       // A self-destructing message is kept out of push for the same reason: a
@@ -1977,6 +2000,7 @@ module.exports = function register(socket, ctx) {
     const code = typeof data.code === 'string' ? data.code.trim() : '';
     if (!/^[a-f0-9]{8}$/i.test(code)) return cb({ error: 'Invalid channel' });
     if (!isString(data.content, 1, sizeCeiling(scheduleMaxChars()))) return cb({ error: 'Nothing to send, or the message is too long' });
+    if (/^\/xle(?:\s|$)/i.test(data.content.trim())) return cb({ error: 'XLE commands cannot be scheduled. Send a standalone /xle command in the assigned channel.' });
     const sendAt = parseSendAt(data.sendAt);
     if (!sendAt) return cb({ error: `Pick a time in the future, up to ${SCHEDULE_MAX_DAYS} days away` });
     const channel = db.prepare('SELECT id, is_dm, read_only, text_enabled, media_enabled FROM channels WHERE code = ?').get(code);
@@ -2621,7 +2645,7 @@ module.exports = function register(socket, ctx) {
     if (!member) return;
 
     const pins = db.prepare(`
-      SELECT m.id, m.content, m.created_at, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar,
+      SELECT m.id, m.content, m.created_at, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar,
              COALESCE(m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id,
              pm.pinned_at, COALESCE(pb.display_name, pb.username, '[Deleted User]') as pinned_by
       FROM pinned_messages pm
@@ -3075,7 +3099,7 @@ module.exports = function register(socket, ctx) {
     // switches, and a stale currentChannel would silently empty the thread
     // (issue: web users seeing 28 replies but no messages, mobile fine).
     const parentRow = db.prepare(
-      'SELECT m.id, m.user_id, m.content, m.created_at, m.channel_id, m.closed, c.is_forum, c.code as channel_code, c.is_dm as is_dm, m.is_webhook, m.webhook_username, m.imported_from,\n              COALESCE(m.webhook_username, u.display_name, u.username, \'[Deleted User]\') as username,\n              COALESCE(m.webhook_avatar, u.avatar) as avatar,\n              COALESCE(u.avatar_shape, \'circle\') as avatar_shape\n       FROM messages m\n       JOIN channels c ON m.channel_id = c.id\n       LEFT JOIN users u ON m.user_id = u.id\n       WHERE m.id = ?'
+      'SELECT m.id, m.user_id, m.content, m.created_at, m.channel_id, m.closed, c.is_forum, c.code as channel_code, c.is_dm as is_dm, m.is_webhook, m.webhook_id, m.webhook_username, m.imported_from,\n              COALESCE(m.webhook_username, u.display_name, u.username, \'[Deleted User]\') as username,\n              COALESCE(m.webhook_avatar, u.avatar) as avatar,\n              COALESCE(u.avatar_shape, \'circle\') as avatar_shape\n       FROM messages m\n       JOIN channels c ON m.channel_id = c.id\n       LEFT JOIN users u ON m.user_id = u.id\n       WHERE m.id = ?'
     ).get(parentId);
     if (!parentRow) return;
     if (parentRow.is_dm) return; // Threads are not available in DMs
@@ -3112,7 +3136,7 @@ module.exports = function register(socket, ctx) {
     }
 
     const messages = db.prepare(`
-      SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.silent, m.nsfw,
+      SELECT m.id, m.content, m.created_at, m.reply_to, m.edited_at, m.is_webhook, m.webhook_id, m.webhook_username, m.webhook_avatar, m.imported_from, m.is_archived, m.silent, m.nsfw,
              COALESCE(m.webhook_username, u.display_name, u.username, '[Deleted User]') as username, u.id as user_id, COALESCE(m.webhook_avatar, u.avatar) as avatar, COALESCE(u.avatar_shape, 'circle') as avatar_shape, u.border, u.border_transform, COALESCE(u.animate_profile, 'trigger') as animate_profile
       FROM messages m LEFT JOIN users u ON m.user_id = u.id
       WHERE m.thread_id = ?
@@ -3222,6 +3246,12 @@ module.exports = function register(socket, ctx) {
     // A silent reply makes no sound for anyone (src/silentMessages.js).
     const tSilent = takeSilent(content, data.silent);
     content = tSilent.content.trim();
+    if (/^\/xle(?:\s|$)/i.test(content)) {
+      const message = 'XLE commands are not available in threads. Send a standalone /xle command in the assigned channel.';
+      if (typeof callback === 'function') callback({ error: message });
+      else socket.emit('error-msg', message);
+      return;
+    }
 
     if (floodCheck('message')) return;
 

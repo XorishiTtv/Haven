@@ -160,6 +160,8 @@ const app = express();
 const BOT_AUDIO_DIR = path.join(UPLOADS_DIR, 'bot-audio');
 fs.mkdirSync(BOT_AUDIO_DIR, { recursive: true });
 let botAudioManager = null;
+let xleVoiceSessions = null;
+let xleChatActions = null;
 let socketRuntime = null;
 
 // Values set up further down this file (the socket server, the database,
@@ -1086,7 +1088,7 @@ app.get('/api/ice-servers', (req, res) => {
 // if it was their own upload and nothing else still shows it.
 const releaseOwnUploads = (urls, ownerId) => relocateUnreferencedUploads(
   require('./src/database').getDb(), collectUploadRelPaths(urls), { ownerId });
-require('./src/routes/profile')({ uploadDiskGuard, app, recordUploadOwnership, releaseOwnUploads, verifyAdminFromDb, userHasPermission, upload, uploadLimiter });
+require('./src/routes/profile')({ uploadDiskGuard, app, recordUploadOwnership, releaseOwnUploads, verifyAdminFromDb, userHasPermission, upload, uploadLimiter, onWebhookAvatarChanged: id => socketRuntime?.refreshXleCharacter?.(null,id) });
 
 // ── Serve pages ──────────────────────────────────────────
 
@@ -1201,8 +1203,15 @@ app.get('/api/donors', (req, res) => {
 });
 
 require('./src/routes/health')({ app });
-// Xorishi Lore Engine: administrator-only Phase 1 API.
-require('./src/routes/xle')({ app, verifyToken, verifyAdminFromDb });
+// Xorishi Lore Engine: administrator-only API; voice settings stay in private data.
+const xleCredentialStore = new (require('./src/xle/credentials').CredentialStore)(path.join(DATA_DIR, 'xle.credentials.json'));
+require('./src/routes/xleMemberMemory')({app,verifyToken,getChatActions:()=>xleChatActions});
+require('./src/routes/xle')({ app, verifyToken, verifyAdminFromDb,
+  voiceConfigFile: path.join(DATA_DIR, 'xle.voice.json'),
+  credentialStore: xleCredentialStore,
+  onProfileChanged: id => socketRuntime?.refreshXleCharacter?.(id),
+  getChatActions: () => xleChatActions,
+  getVoiceSessions: () => xleVoiceSessions });
 
 // ── Version endpoint (for update checker, authenticated users only) ──
 app.get('/api/version', (req, res) => {
@@ -3077,6 +3086,13 @@ const db = await initDatabaseAsync();
 const postgresPreview = db.kind === 'postgres';
 // XLE tables are isolated from the existing Haven bot and user schemas.
 if (!postgresPreview) require('./src/xle/storage').install(db);
+if (!postgresPreview) {
+  const purgeXleExpiredMemories=()=>{
+    try {require('./src/xle/memoryPolicy').purgeExpired(db);} catch {console.warn('[XLE] Expired memory cleanup unavailable');}
+  };
+  purgeXleExpiredMemories();
+  setInterval(purgeXleExpiredMemories,60*60*1000).unref();
+}
 
 // (#5335) Seed starter stickers now that the DB is ready.
 
@@ -3158,6 +3174,7 @@ privacyPass.setProgressEmitter((req, percent) => {
 app.set('io', io);   // expose to auth routes (session invalidation on password change)
 botAudioManager = new BotAudioManager(io, BOT_AUDIO_DIR);
 socketRuntime = setupSocketHandlers(io, db, {
+  getXleChatActions: () => xleChatActions,
   invalidateIpBanCache,
   // Share the cached ban matcher so the socket gate and the HTTP gate agree
   // on both normalization and CIDR handling, and the socket path stops
@@ -3171,6 +3188,21 @@ socketRuntime = setupSocketHandlers(io, db, {
   onReferrerPolicyChange: (v) => { if (VALID_REFERRER_POLICIES.includes(v)) currentReferrerPolicy = v; }
 });
 activityRef.engine = socketRuntime.activity;
+xleChatActions = new (require('./src/xle/chatActions').XleChatActions)({
+  db, io, readConfig: require('./src/xle/registry').readConfig,
+  environment: () => xleCredentialStore.environment(),
+  notify: (bot, name, content) => socketRuntime?.sendPushNotifications?.(
+    bot.channel_id, bot.channel_code, bot.channel_name, 0, name, content, { silent: false })
+});
+xleVoiceSessions = new (require('./src/xle/voiceSession').XleVoiceSessions)({
+  db, audioDir: BOT_AUDIO_DIR, voiceConfigFile: path.join(DATA_DIR, 'xle.voice.json'),
+  readConfig: require('./src/xle/registry').readConfig,
+  getState: () => socketRuntime?.state, getAudioManager: () => botAudioManager,
+  connect: botToken => require('./src/xle/localVoiceSocket').localVoiceSocket({
+    address: server.address(), secure: useSSL, botToken,
+    certificate: useSSL ? fs.readFileSync(sslCert) : null
+  })
+});
 automod.attachSweep(io);
 require('./src/httpAudit').setAuditSink(socketRuntime.logAudit);
 require('./src/selfDestruct').start({ db, io, UPLOAD_PATH_RE, moveUploadToDeleted: storage.softDelete, removeUpload: storage.remove });
@@ -3628,6 +3660,7 @@ function gracefulShutdown(signal) {
   const line = `[${ts}] Graceful shutdown: ${signal}\n`;
   try { rotateCrashLogIfNeeded(); fs.appendFileSync(CRASH_LOG, line); } catch { /* crash log is a diagnostic extra; shutdown continues */ }
   console.log(`\n${signal === 'admin' ? 'Shut down from Settings' : `${signal} received`}, shutting down`);
+  xleVoiceSessions?.shutdown();
   botAudioManager?.shutdown();
   require('./src/mediaTools').stopExiftool();
   io.close();

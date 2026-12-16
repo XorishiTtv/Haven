@@ -296,6 +296,14 @@ module.exports = function register(socket, ctx) {
   // ── Profile ─────────────────────────────────────────────
   socket.on('get-user-profile', (data) => {
     if (!data || typeof data.userId !== 'number') return;
+    if (data.userId < 0) {
+      const channel=db.prepare('SELECT id,role_gate FROM channels WHERE code=?').get(socket.currentChannel);
+      if (!channel || !db.prepare('SELECT 1 FROM channel_members WHERE user_id=? AND channel_id=?').get(socket.user.id,channel.id) ||
+          (!socket.user.isAdmin && ctx.roleGateAllows && !ctx.roleGateAllows(socket.user.id,channel))) return;
+      const character=ctx.getXleMembers?.(channel.id).find(m=>m.id===data.userId);
+      if(character) socket.emit('user-profile', {...character, username:character.loginName, badges:[]});
+      return;
+    }
     try {
       const row = db.prepare(
         `SELECT u.id, u.username, COALESCE(u.display_name, u.username) as displayName,

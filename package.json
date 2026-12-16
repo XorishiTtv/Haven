@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "haven",
   "version": "4.28.0-beta.3",
   "description": "Haven - self-hosted private chat for your server, your rules",
@@ -30,6 +30,7 @@
     "qrcode": "^1.5.4",
     "semver": "^7.7.4",
     "socket.io": "^4.8.1",
+    "socket.io-client": "4.8.3",
     "web-push": "^3.6.7",
     "ws": "^8.18.3",
     "yauzl": "^3.4.0"
@@ -40,8 +41,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "mediasoup-client": "^3.24.1",
-    "socket.io-client": "^4.8.1"
+    "mediasoup-client": "^3.24.1"
   },
   "allowScripts": {
     "better-sqlite3": true,

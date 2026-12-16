@@ -9,7 +9,7 @@ const storage = require('../storage');
 const { sanitizeBorderTransform } = require('../socketHandlers');
 
 module.exports = function registerProfile(deps) {
-  const { uploadDiskGuard, app, recordUploadOwnership, releaseOwnUploads, verifyAdminFromDb, userHasPermission, upload, uploadLimiter } = deps;
+  const { uploadDiskGuard, app, recordUploadOwnership, releaseOwnUploads, verifyAdminFromDb, userHasPermission, upload, uploadLimiter, onWebhookAvatarChanged } = deps;
   // A picture someone replaced or removed goes once nothing else shows it
   // (releaseOwnUploads in server.js).
   const releaseOld = (url, userId, what) => releaseOwnUploads([url], userId)
@@ -321,6 +321,7 @@ module.exports = function registerProfile(deps) {
           // as editing a bot's other details.
           getDb().prepare('UPDATE webhooks SET avatar_url = ? WHERE id = ? AND (created_by = ? OR ?)')
             .run(avatarUrl, webhookId, user.id, verifyAdminFromDb(user) ? 1 : 0);
+          try { onWebhookAvatarChanged?.(webhookId); } catch { /* Upload is already saved. */ }
         } catch (dbErr) {
           console.error('Webhook avatar DB error:', dbErr);
         }
