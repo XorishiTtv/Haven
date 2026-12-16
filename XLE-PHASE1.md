@@ -1,5 +1,7 @@
 # Xorishi Lore Engine (XLE) — Phase 1 Foundation
 
+For the opt-in gateway increment and current limitations, see [Phase 2](XLE-PHASE2.md).
+
 **Status: development / disabled by default.** This branch does not deploy,
 merge, activate, or autonomously run any characters.
 
@@ -45,7 +47,8 @@ IP to those providers**. Do not enable direct egress on a hidden Haven
 origin. Phase 2 should implement an isolated AI gateway on a separate host
 and an allowlisted, authenticated connection to that gateway. The gateway
 must enforce outbound firewall policy and prevent secrets from reaching
-models. The current adapter does **not** implement that gateway yet.
+models. The Phase 1 adapter did **not** implement that gateway; the opt-in
+Phase 2 gateway foundation is documented in [XLE-PHASE2.md](XLE-PHASE2.md).
 
 ## Limits of Phase 1
 
